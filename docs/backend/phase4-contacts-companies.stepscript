@@ -1,0 +1,90 @@
+ENDPOINT GET /api/companies
+AUTH true
+OWNER_FIND_MANY companies AS companyRecords ORDER_BY id DESC
+RETURN companyRecords
+
+---
+ENDPOINT GET /api/companies/:id
+AUTH true
+OWNER_FIND_ONE companies WHERE id == inputs.id AS company
+GUARD company EXISTS ELSE THROW 404 "Company not found"
+RETURN company
+
+---
+ENDPOINT POST /api/companies
+AUTH true
+INPUT name text required
+INPUT industry text optional
+INPUT employees number optional
+INPUT revenue number optional
+INPUT website text optional
+INPUT status text optional
+INPUT logo_url text optional
+OWNER_CREATE companies AS company SET name=inputs.name, industry=inputs.industry, employees=inputs.employees, revenue=inputs.revenue, website=inputs.website, status=inputs.status, logo_url=inputs.logo_url, created_at=now, updated_at=now
+RETURN company
+
+---
+ENDPOINT PATCH /api/companies/:id
+AUTH true
+INPUT name text optional
+INPUT industry text optional
+INPUT employees number optional
+INPUT revenue number optional
+INPUT website text optional
+INPUT status text optional
+INPUT logo_url text optional
+INPUT last_contacted datetime optional
+OWNER_UPDATE companies WHERE id == inputs.id SET name=inputs.name, industry=inputs.industry, employees=inputs.employees, revenue=inputs.revenue, website=inputs.website, status=inputs.status, logo_url=inputs.logo_url, last_contacted=inputs.last_contacted, updated_at=now AS company
+RETURN company
+
+---
+ENDPOINT DELETE /api/companies/:id
+AUTH true
+OWNER_DELETE companies WHERE id == inputs.id
+RETURN {deleted: true}
+
+---
+ENDPOINT GET /api/contacts
+AUTH true
+OWNER_FIND_MANY contacts AS contactRecords ORDER_BY id DESC
+RETURN contactRecords
+
+---
+ENDPOINT GET /api/contacts/:id
+AUTH true
+OWNER_FIND_ONE contacts WHERE id == inputs.id AS contact
+GUARD contact EXISTS ELSE THROW 404 "Contact not found"
+RETURN contact
+
+---
+ENDPOINT POST /api/contacts
+AUTH true
+INPUT name text required
+INPUT email email optional
+INPUT phone text optional
+INPUT job_title text optional
+INPUT company_id number optional
+INPUT status text optional
+INPUT avatar_url text optional
+OWNER_CREATE contacts AS contact SET name=inputs.name, email=inputs.email, phone=inputs.phone, job_title=inputs.job_title, company_id=inputs.company_id, status=inputs.status, avatar_url=inputs.avatar_url, created_at=now, updated_at=now
+RETURN contact
+
+---
+ENDPOINT PATCH /api/contacts/:id
+AUTH true
+INPUT name text optional
+INPUT email email optional
+INPUT phone text optional
+INPUT job_title text optional
+INPUT company_id number optional
+INPUT status text optional
+INPUT avatar_url text optional
+INPUT last_activity datetime optional
+OWNER_UPDATE contacts WHERE id == inputs.id SET name=inputs.name, email=inputs.email, phone=inputs.phone, job_title=inputs.job_title, company_id=inputs.company_id, status=inputs.status, avatar_url=inputs.avatar_url, last_activity=inputs.last_activity, updated_at=now AS contact
+RETURN contact
+
+---
+ENDPOINT DELETE /api/contacts/:id
+AUTH true
+OWNER_DELETE contacts WHERE id == inputs.id
+RETURN {deleted: true}

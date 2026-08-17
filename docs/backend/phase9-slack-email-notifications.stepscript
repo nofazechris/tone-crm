@@ -1,0 +1,158 @@
+# =====================================================================
+# PHASE 9 — Slack + email notifications  (endpoint Step Script + runbook)
+# =====================================================================
+# STATUS: DRAFT — NOT YET APPLIED. Blocked on the project MCP
+# (spala_project_0ffc6fe6b817), which failed to connect on 2026-08-15
+# (cold `npx` 30s timeout; package is now warmed, so a FRESH session should
+# connect). Design spec: docs/backend/phase9-slack-email-notifications.md.
+# This SUPERSEDES phase8-notification-triggers.stepscript (that draft did the
+# notification DB row only; this does row + Slack + email in the same place).
+#
+# The endpoint blocks below use ONLY grammar already proven at runtime in this
+# project (OWNER_FIND_ONE / OWNER_FIND_MANY / OWNER_CREATE / OWNER_UPDATE ...
+# SET, GUARD ... EXISTS ELSE, bare `now`, RETURN object literal). The addon
+# calls (Slack webhook POST, SMTP send) are LEFT AS PSEUDOCODE — resolve the
+# real step verbs/argument shapes via the spala-step-script skill + addons_get
+# at build time (see RUNBOOK step 3). Do not guess them.
+#
+# ---------------------------------------------------------------------
+# RUNBOOK (do these in order in a fresh session with the project MCP up):
+#   1. MODEL: create `integration_settings` (owner-scoped, one row per user)
+#      via the builder. Fields (see spec §Data model):
+#        owner_id ref=users, slack_enabled boolean, slack_webhook_url text,
+#        email_enabled boolean, notify_email text, on_deal_won boolean,
+#        on_deal_lost boolean, on_task_assigned boolean,
+#        on_meeting_reminder boolean, created_at datetime, updated_at datetime
+#      (No field-`default` modifier exists in this platform — defaults are
+#       applied in the PUT upsert / GET-fallback logic below, not on the model.)
+#   2. RESOURCE SEMANTICS: after the model exists, run
+#      project_get_resource_semantics_requirements → merge the new model's UUID
+#      entry into project_update_config (UUID-keyed, NOT name-keyed):
+#        user_resource / direct_user on owner_id / owner_only read+write /
+#        authenticated_owner / private / exposeCrud false (endpoints only).
+#      Add `slack_webhook_url` to that model's `secretFields` so a raw read
+#      never returns it (defense-in-depth; the GET below also redacts manually).
+#      Verify secret-field semantics via the spala-auth-security skill.
+#   3. ADDONS: install `webhook` (outbound HTTP POST) + `ap-smtp` (email).
+#      Confirm ids/config with addons_search / addons_get. From addons_get,
+#      read the exact Step Script call verbs and fill the two >>> ADDON CALL <<<
+#      placeholders below.
+#   4. APPLY endpoints: step_script_validate → builder_preview_step_script
+#      (grep "valid"/"blockingIssues") → builder_apply_step_script
+#      (apply=true, publish=true) → accept_repairs → publish →
+#      project_validate → project_publish → project_test_review.
+# ---------------------------------------------------------------------
+
+
+# ---- GET /api/integrations : read settings, REDACT the secret -------------
+# Never return slack_webhook_url. Expose `slack_configured` instead. If no row
+# exists yet, return sane defaults so the frontend renders cleanly.
+ENDPOINT GET /api/integrations
+AUTH true
+OWNER_FIND_ONE integration_settings AS s
+GUARD s EXISTS ELSE RETURN {slack_enabled: false, slack_configured: false, email_enabled: false, notify_email: null, on_deal_won: true, on_deal_lost: true, on_task_assigned: false, on_meeting_reminder: false}
+RETURN {slack_enabled: s.slack_enabled, slack_configured: s.slack_webhook_url != null, email_enabled: s.email_enabled, notify_email: s.notify_email, on_deal_won: s.on_deal_won, on_deal_lost: s.on_deal_lost, on_task_assigned: s.on_task_assigned, on_meeting_reminder: s.on_meeting_reminder}
+# OPEN Q (a): confirm the compact RETURN literal accepts a computed boolean
+#   (`s.slack_webhook_url != null`). If preview rejects it, compute it in a
+#   prior step (e.g. STEP set slack_configured = s.slack_webhook_url != null)
+#   and reference the var in RETURN.
+# OPEN Q (b): confirm `GUARD s EXISTS ELSE RETURN {..}` (early return in ELSE)
+#   compiles. phase-3/6 only use `ELSE THROW`. If ELSE-RETURN is unsupported,
+#   invert: GUARD s NOT_EXISTS -> RETURN defaults; then RETURN redacted row.
+
+---
+
+# ---- PUT /api/integrations : upsert settings ------------------------------
+# Only overwrite slack_webhook_url when a NON-EMPTY value is sent, so saving
+# other prefs never wipes the stored secret. Returns the redacted shape (as GET).
+ENDPOINT PUT /api/integrations
+AUTH true
+INPUT slack_enabled boolean optional
+INPUT slack_webhook_url text optional
+INPUT email_enabled boolean optional
+INPUT notify_email text optional
+INPUT on_deal_won boolean optional
+INPUT on_deal_lost boolean optional
+OWNER_FIND_ONE integration_settings AS existing
+GUARD existing EXISTS ELSE OWNER_CREATE integration_settings AS created SET slack_enabled=inputs.slack_enabled, slack_webhook_url=inputs.slack_webhook_url, email_enabled=inputs.email_enabled, notify_email=inputs.notify_email, on_deal_won=inputs.on_deal_won, on_deal_lost=inputs.on_deal_lost, created_at=now, updated_at=now
+OWNER_UPDATE integration_settings WHERE id == existing.id SET slack_enabled=inputs.slack_enabled, email_enabled=inputs.email_enabled, notify_email=inputs.notify_email, on_deal_won=inputs.on_deal_won, on_deal_lost=inputs.on_deal_lost, updated_at=now AS updated
+# NOTE: slack_webhook_url is intentionally OMITTED from the UPDATE SET so that a
+#   settings save without a new URL keeps the stored secret. Writing the URL on
+#   UPDATE requires a conditional (only when inputs.slack_webhook_url non-empty);
+#   the compact grammar has no per-field conditional set, so use
+#   builder_patch_logic_steps to add a guarded assignment, OR expose a dedicated
+#   PUT /api/integrations/webhook that sets only slack_webhook_url.
+OWNER_FIND_ONE integration_settings AS s
+RETURN {slack_enabled: s.slack_enabled, slack_configured: s.slack_webhook_url != null, email_enabled: s.email_enabled, notify_email: s.notify_email, on_deal_won: s.on_deal_won, on_deal_lost: s.on_deal_lost, on_task_assigned: s.on_task_assigned, on_meeting_reminder: s.on_meeting_reminder}
+# OPEN Q (c): partial-PATCH null-overwrite risk (carried from README open Qs) —
+#   confirm `SET f=inputs.f` with an omitted optional input preserves the stored
+#   value rather than nulling it. If it nulls, require the frontend to send the
+#   full prefs set on every save (the Integrations UI already loads then saves
+#   the whole form), or add per-field conditional skips via patched logic steps.
+# OPEN Q (d): upsert branching — confirm `GUARD existing EXISTS ELSE OWNER_CREATE`
+#   then falling through to OWNER_UPDATE behaves as create-or-update. If the
+#   ELSE-branch and the following UPDATE both run in the create case, split into
+#   two logic branches via builder_patch_logic_steps.
+
+---
+
+# ---- POST /api/deals/:id/win : update, notify row, then fan-out -----------
+# Replaces the phase-8 win endpoint. Row creation is proven; the Slack/email
+# sends are best-effort and MUST NOT fail the response.
+ENDPOINT POST /api/deals/:id/win
+AUTH true
+INPUT stage_id number required
+OWNER_UPDATE deals WHERE id == inputs.id SET status='won', stage_id=inputs.stage_id, closed_at=now, updated_at=now AS deal
+OWNER_CREATE notifications AS wonNotification SET title='Deal won', message=deal.name, type='deal_won', parent_type='deal', parent_id=deal.id, read=false, created_at=now
+OWNER_FIND_ONE integration_settings AS cfg
+# >>> ADDON CALL (Slack, best-effort) — resolve verb via addons_get(webhook) <<<
+#   GUARD cfg EXISTS AND cfg.slack_enabled AND cfg.on_deal_won AND cfg.slack_webhook_url != null
+#     <webhook POST> url=cfg.slack_webhook_url body={ text: "🏆 Deal won: " + deal.name + " (" + deal.value + ")" }
+# >>> ADDON CALL (Email, best-effort) — resolve verb via addons_get(ap-smtp) <<<
+#   GUARD cfg EXISTS AND cfg.email_enabled AND cfg.on_deal_won
+#     <smtp send> to=(cfg.notify_email OR auth.userEmail)
+#                 subject="Deal won: " + deal.name
+#                 body="Your deal \"" + deal.name + "\" was marked won."
+RETURN deal
+
+---
+
+# ---- POST /api/deals/:id/lose : same shape, deal_lost ---------------------
+ENDPOINT POST /api/deals/:id/lose
+AUTH true
+INPUT stage_id number required
+INPUT lost_reason text optional
+OWNER_UPDATE deals WHERE id == inputs.id SET status='lost', stage_id=inputs.stage_id, lost_reason=inputs.lost_reason, closed_at=now, updated_at=now AS deal
+OWNER_CREATE notifications AS lostNotification SET title='Deal lost', message=deal.name, type='deal_lost', parent_type='deal', parent_id=deal.id, read=false, created_at=now
+OWNER_FIND_ONE integration_settings AS cfg
+# >>> ADDON CALL (Slack, best-effort) — resolve verb via addons_get(webhook) <<<
+#   GUARD cfg EXISTS AND cfg.slack_enabled AND cfg.on_deal_lost AND cfg.slack_webhook_url != null
+#     <webhook POST> url=cfg.slack_webhook_url body={ text: "📉 Deal lost: " + deal.name + " — " + inputs.lost_reason }
+# >>> ADDON CALL (Email, best-effort) — resolve verb via addons_get(ap-smtp) <<<
+#   GUARD cfg EXISTS AND cfg.email_enabled AND cfg.on_deal_lost
+#     <smtp send> to=(cfg.notify_email OR auth.userEmail)
+#                 subject="Deal lost: " + deal.name
+#                 body="Your deal \"" + deal.name + "\" was marked lost. Reason: " + inputs.lost_reason
+RETURN deal
+
+# ---------------------------------------------------------------------
+# BEST-EFFORT / ASYNC (spec open question #2): if Step Script cannot express
+# "try this addon call, ignore failure, keep going", DO NOT let a Slack/SMTP
+# outage 500 the deal action. Two options, in order of preference:
+#   (i)  a per-call soft-fail/continue-on-error flag on the addon step (check
+#        addons_get / builder step options); or
+#   (ii) move the fan-out OUT of the endpoint into a model TRIGGER on `deals`
+#        UPDATE, guarded to the open->won / open->lost transition, reading the
+#        owner's integration_settings and calling the addons async. Confirm a
+#        TRIGGER can read another model + call addons, and that trigger runtime
+#        context carries the owner id (no trigger exists in this project yet).
+# ---------------------------------------------------------------------
+# OPTIONAL: POST /api/integrations/test — send "Test notification from Spala
+# CRM" to whichever channels are enabled, so users can verify setup. Same addon
+# calls as above, guarded only by *_enabled (ignore on_deal_* event toggles).
+# The frontend already calls testIntegrations() (src/lib/spala.ts).
+# ---------------------------------------------------------------------
+# parent_id number-vs-text (carried from phase 8): notifications.parent_id is
+# `text` in the frontend type but deal.id is numeric. If preview rejects
+# assigning a number to a text field, wrap as String(deal.id) (mirror the
+# notes/comments client pattern). Preview will say.

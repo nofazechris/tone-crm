@@ -1,0 +1,45 @@
+# Phase 7 — dashboard aggregations, reports, global search.
+# Aggregations use the native STEP "Find Many" groupBy/aggregations form with an
+# explicit owner filterGroup (owner_id == auth.userId) so resourceSemantics owner
+# scoping is satisfied. Revenue-over-time bucketing is done client-side from the
+# owner-scoped won-deals list (compact Step Script can't date-bucket).
+
+ENDPOINT GET /api/dashboard/pipeline
+AUTH true
+STEP "Find Many" AS rows SET modelId="deals", filterGroup={"logicalOperator":"AND","conditions":[{"field":"owner_id","operator":"==","value":"auth.userId"}],"groups":[]}, groupBy=["stage_id"], aggregations=[{"function":"sum","field":"value","alias":"total_value"},{"function":"count","field":"*","alias":"deal_count"}]
+RETURN rows
+
+---
+ENDPOINT GET /api/dashboard/summary
+AUTH true
+STEP "Find Many" AS rows SET modelId="deals", filterGroup={"logicalOperator":"AND","conditions":[{"field":"owner_id","operator":"==","value":"auth.userId"}],"groups":[]}, groupBy=["status"], aggregations=[{"function":"sum","field":"value","alias":"total_value"},{"function":"count","field":"*","alias":"deal_count"},{"function":"avg","field":"value","alias":"avg_value"}]
+RETURN rows
+
+---
+ENDPOINT GET /api/reports/lead-sources
+AUTH true
+STEP "Find Many" AS rows SET modelId="deals", filterGroup={"logicalOperator":"AND","conditions":[{"field":"owner_id","operator":"==","value":"auth.userId"}],"groups":[]}, groupBy=["source"], aggregations=[{"function":"sum","field":"value","alias":"total_value"},{"function":"count","field":"*","alias":"deal_count"}]
+RETURN rows
+
+---
+ENDPOINT GET /api/reports/lost-reasons
+AUTH true
+STEP "Find Many" AS rows SET modelId="deals", filterGroup={"logicalOperator":"AND","conditions":[{"field":"owner_id","operator":"==","value":"auth.userId"},{"field":"status","operator":"==","value":"'lost'"}],"groups":[]}, groupBy=["lost_reason"], aggregations=[{"function":"sum","field":"value","alias":"total_value"},{"function":"count","field":"*","alias":"deal_count"}]
+RETURN rows
+
+---
+ENDPOINT GET /api/reports/won-deals
+AUTH true
+OWNER_FIND_MANY deals WHERE status == 'won' AS wonDeals ORDER_BY closed_at ASC
+RETURN wonDeals
+
+---
+ENDPOINT GET /api/search
+AUTH true
+INPUT q text required
+OWNER_FIND_MANY deals WHERE name contains inputs.q AS dealHits ORDER_BY id DESC LIMIT 10
+OWNER_FIND_MANY contacts WHERE name contains inputs.q AS contactHits ORDER_BY id DESC LIMIT 10
+OWNER_FIND_MANY companies WHERE name contains inputs.q AS companyHits ORDER_BY id DESC LIMIT 10
+OWNER_FIND_MANY projects WHERE name contains inputs.q AS projectHits ORDER_BY id DESC LIMIT 10
+OWNER_FIND_MANY tasks WHERE title contains inputs.q AS taskHits ORDER_BY id DESC LIMIT 10
+RETURN {deals: dealHits, contacts: contactHits, companies: companyHits, projects: projectHits, tasks: taskHits}

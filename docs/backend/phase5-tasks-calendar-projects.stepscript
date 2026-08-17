@@ -1,0 +1,151 @@
+ENDPOINT GET /api/tasks
+AUTH true
+OWNER_FIND_MANY tasks AS taskRecords ORDER_BY id DESC
+RETURN taskRecords
+
+---
+ENDPOINT GET /api/tasks/:id
+AUTH true
+OWNER_FIND_ONE tasks WHERE id == inputs.id AS task
+GUARD task EXISTS ELSE THROW 404 "Task not found"
+RETURN task
+
+---
+ENDPOINT POST /api/tasks
+AUTH true
+INPUT title text required
+INPUT description text optional
+INPUT priority text optional
+INPUT status text optional
+INPUT due_date datetime optional
+INPUT deal_id number optional
+INPUT contact_id number optional
+INPUT project_id number optional
+INPUT checklist json optional
+OWNER_CREATE tasks AS task SET title=inputs.title, description=inputs.description, priority=inputs.priority, status='todo', due_date=inputs.due_date, deal_id=inputs.deal_id, contact_id=inputs.contact_id, project_id=inputs.project_id, checklist=inputs.checklist, created_at=now, updated_at=now
+RETURN task
+
+---
+ENDPOINT PATCH /api/tasks/:id
+AUTH true
+INPUT title text optional
+INPUT description text optional
+INPUT priority text optional
+INPUT status text optional
+INPUT due_date datetime optional
+INPUT deal_id number optional
+INPUT contact_id number optional
+INPUT project_id number optional
+INPUT checklist json optional
+OWNER_UPDATE tasks WHERE id == inputs.id SET title=inputs.title, description=inputs.description, priority=inputs.priority, status=inputs.status, due_date=inputs.due_date, deal_id=inputs.deal_id, contact_id=inputs.contact_id, project_id=inputs.project_id, checklist=inputs.checklist, updated_at=now AS task
+RETURN task
+
+---
+ENDPOINT POST /api/tasks/:id/complete
+AUTH true
+OWNER_UPDATE tasks WHERE id == inputs.id SET status='done', completed_at=now, updated_at=now AS task
+RETURN task
+
+---
+ENDPOINT DELETE /api/tasks/:id
+AUTH true
+OWNER_DELETE tasks WHERE id == inputs.id
+RETURN {deleted: true}
+
+---
+ENDPOINT GET /api/meetings
+AUTH true
+OWNER_FIND_MANY meetings AS meetingRecords ORDER_BY start_time ASC
+RETURN meetingRecords
+
+---
+ENDPOINT GET /api/meetings/:id
+AUTH true
+OWNER_FIND_ONE meetings WHERE id == inputs.id AS meeting
+GUARD meeting EXISTS ELSE THROW 404 "Meeting not found"
+RETURN meeting
+
+---
+ENDPOINT POST /api/meetings
+AUTH true
+INPUT title text required
+INPUT description text optional
+INPUT type text optional
+INPUT start_time datetime required
+INPUT end_time datetime optional
+INPUT location text optional
+INPUT meeting_link text optional
+INPUT contact_id number optional
+INPUT deal_id number optional
+INPUT company_id number optional
+OWNER_CREATE meetings AS meeting SET title=inputs.title, description=inputs.description, type=inputs.type, start_time=inputs.start_time, end_time=inputs.end_time, location=inputs.location, meeting_link=inputs.meeting_link, contact_id=inputs.contact_id, deal_id=inputs.deal_id, company_id=inputs.company_id, created_at=now, updated_at=now
+RETURN meeting
+
+---
+ENDPOINT PATCH /api/meetings/:id
+AUTH true
+INPUT title text optional
+INPUT description text optional
+INPUT type text optional
+INPUT start_time datetime optional
+INPUT end_time datetime optional
+INPUT location text optional
+INPUT meeting_link text optional
+INPUT contact_id number optional
+INPUT deal_id number optional
+INPUT company_id number optional
+OWNER_UPDATE meetings WHERE id == inputs.id SET title=inputs.title, description=inputs.description, type=inputs.type, start_time=inputs.start_time, end_time=inputs.end_time, location=inputs.location, meeting_link=inputs.meeting_link, contact_id=inputs.contact_id, deal_id=inputs.deal_id, company_id=inputs.company_id, updated_at=now AS meeting
+RETURN meeting
+
+---
+ENDPOINT DELETE /api/meetings/:id
+AUTH true
+OWNER_DELETE meetings WHERE id == inputs.id
+RETURN {deleted: true}
+
+---
+ENDPOINT GET /api/projects
+AUTH true
+OWNER_FIND_MANY projects AS projectRecords ORDER_BY id DESC
+RETURN projectRecords
+
+---
+ENDPOINT GET /api/projects/:id
+AUTH true
+OWNER_FIND_ONE projects WHERE id == inputs.id AS project
+GUARD project EXISTS ELSE THROW 404 "Project not found"
+RETURN project
+
+---
+ENDPOINT POST /api/projects
+AUTH true
+INPUT name text required
+INPUT description text optional
+INPUT company_id number optional
+INPUT progress number optional
+INPUT budget number optional
+INPUT start_date date optional
+INPUT end_date date optional
+INPUT status text optional
+OWNER_CREATE projects AS project SET name=inputs.name, description=inputs.description, company_id=inputs.company_id, progress=inputs.progress, budget=inputs.budget, start_date=inputs.start_date, end_date=inputs.end_date, status='planning', created_at=now, updated_at=now
+RETURN project
+
+---
+ENDPOINT PATCH /api/projects/:id
+AUTH true
+INPUT name text optional
+INPUT description text optional
+INPUT company_id number optional
+INPUT progress number optional
+INPUT budget number optional
+INPUT start_date date optional
+INPUT end_date date optional
+INPUT status text optional
+OWNER_UPDATE projects WHERE id == inputs.id SET name=inputs.name, description=inputs.description, company_id=inputs.company_id, progress=inputs.progress, budget=inputs.budget, start_date=inputs.start_date, end_date=inputs.end_date, status=inputs.status, updated_at=now AS project
+RETURN project
+
+---
+ENDPOINT DELETE /api/projects/:id
+AUTH true
+OWNER_DELETE projects WHERE id == inputs.id
+RETURN {deleted: true}

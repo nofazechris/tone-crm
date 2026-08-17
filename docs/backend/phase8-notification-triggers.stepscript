@@ -1,0 +1,70 @@
+# =====================================================================
+# PHASE 8 — Notification population (deal won / deal lost)
+# =====================================================================
+# STATUS: DRAFT — NOT YET APPLIED. The project MCP (spala_project_0ffc6fe6b817)
+# was disconnected when this was written, so it could not be previewed /
+# validated / published. On the next session with the project MCP loaded:
+#   1. step_script_to_json (applySafeRepairs=true) → builder_preview_step_script
+#   2. builder_apply_step_script (only after preview is valid)
+#   3. project_validate → project_publish (changeSummary) → project_test_review
+#
+# GOAL: give the Notifications page real rows. Today no code writes a
+# notification, so /api/notifications always returns []. We hook the two
+# existing deal-close endpoints so winning or losing a deal writes an
+# owner-scoped notification row.
+#
+# WHY ENDPOINT-AUGMENTATION (not a standalone model TRIGGER):
+#   - The win/lose endpoints already run in the deal owner's auth context,
+#     so owner_id / owner-scope is guaranteed correct.
+#   - Uses only patterns already proven at runtime in this project
+#     (OWNER_UPDATE ... SET, OWNER_CREATE, bare `now`, referencing the
+#     updated record's fields).
+#   - A model-level TRIGGER on `deals` UPDATE would fire on EVERY deal
+#     update (drag-move, edit, etc.), so it would need a guard to only act
+#     on an open→won / open→lost transition, and trigger runtime context
+#     may not carry auth.userId. Kept as an alternative sketch at the bottom.
+#
+# NOTE: `now` is used bare on purpose — `now()` compiles to a double-call
+# runtime error in this platform (see docs/backend/README.md).
+# ---------------------------------------------------------------------
+
+# ---- Deal WON: update, then notify -----------------------------------
+ENDPOINT POST /api/deals/:id/win
+AUTH true
+INPUT stage_id number required
+OWNER_UPDATE deals WHERE id == inputs.id SET status='won', stage_id=inputs.stage_id, closed_at=now, updated_at=now AS deal
+OWNER_CREATE notifications SET title='Deal won', message=deal.name, type='deal_won', parent_type='deal', parent_id=deal.id, read=false, created_at=now AS wonNotification
+RETURN deal
+
+---
+
+# ---- Deal LOST: update, then notify ----------------------------------
+ENDPOINT POST /api/deals/:id/lose
+AUTH true
+INPUT stage_id number required
+INPUT lost_reason text optional
+OWNER_UPDATE deals WHERE id == inputs.id SET status='lost', stage_id=inputs.stage_id, lost_reason=inputs.lost_reason, closed_at=now, updated_at=now AS deal
+OWNER_CREATE notifications SET title='Deal lost', message=deal.name, type='deal_lost', parent_type='deal', parent_id=deal.id, read=false, created_at=now AS lostNotification
+RETURN deal
+
+# ---------------------------------------------------------------------
+# OPEN QUESTIONS to resolve at preview/validate time:
+#   - `parent_id` on notifications is `text` in the frontend type; deal.id
+#     is numeric. If the compiler rejects assigning a number to a text
+#     field, wrap as a string (mirror the notes/comments pattern which
+#     stores parent_id = String(deal.id) on the client). Preview will say.
+#   - Confirm OWNER_CREATE stamps owner_id from auth automatically (as it
+#     does elsewhere in this project). If not, add owner_id=auth.userId.
+#   - `message=deal.name` reads a field off the just-updated AS-binding.
+#     If field access on an UPDATE binding isn't supported, capture name
+#     first via OWNER_FIND_ONE deals ... AS deal before the update.
+#
+# ALTERNATIVE (pure model TRIGGER, if a real data-event trigger is wanted):
+#   TRIGGER deals ON UPDATE AS changedDeal
+#   GUARD changedDeal.status == 'won' OR changedDeal.status == 'lost'
+#   CREATE notifications SET owner_id=changedDeal.owner_id,
+#     title=..., type=..., parent_type='deal', parent_id=changedDeal.id,
+#     read=false, created_at=now
+#   (Grammar for TRIGGER blocks must be confirmed against the
+#    spala-step-script skill — no trigger has been built in this project
+#    yet, triggers=0.)

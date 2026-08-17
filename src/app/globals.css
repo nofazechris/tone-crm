@@ -1,0 +1,169 @@
+@import "tailwindcss";
+
+/* ---------------------------------------------------------------------------
+   Tone CRM design system — premium SaaS: generous whitespace, soft shadows,
+   16-20px radii, indigo/violet brand, neutral grays, 8px spacing rhythm.
+--------------------------------------------------------------------------- */
+
+:root {
+  --background: #f7f8fa;
+  --surface: #ffffff;
+  --surface-2: #f2f3f7;
+  --foreground: #14161c;
+  --muted: #6b7280;
+  --muted-2: #9aa1ae;
+  --border: #e7e9ee;
+  --border-strong: #d7dae1;
+
+  --primary: #6366f1;
+  --primary-hover: #5457e5;
+  --primary-soft: #eef0ff;
+  --on-primary: #ffffff;
+
+  --success: #10b981;
+  --success-soft: #e7f7f0;
+  --warning: #f59e0b;
+  --warning-soft: #fdf3e2;
+  --danger: #ef4444;
+  --danger-soft: #fdeaea;
+  --info: #3b82f6;
+
+  --ring: rgba(99, 102, 241, 0.35);
+
+  --shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.04), 0 1px 3px rgba(16, 24, 40, 0.06);
+  --shadow-md: 0 4px 12px rgba(16, 24, 40, 0.06), 0 2px 6px rgba(16, 24, 40, 0.04);
+  --shadow-lg: 0 12px 32px rgba(16, 24, 40, 0.10), 0 4px 12px rgba(16, 24, 40, 0.06);
+
+  --radius: 16px;
+  --radius-sm: 10px;
+  --radius-lg: 20px;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-muted-2: var(--muted-2);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-soft: var(--primary-soft);
+  --color-on-primary: var(--on-primary);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-info: var(--info);
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --radius-card: var(--radius);
+  --radius-card-sm: var(--radius-sm);
+  --radius-card-lg: var(--radius-lg);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0b0d12;
+    --surface: #14171e;
+    --surface-2: #1b1f28;
+    --foreground: #e9ebf0;
+    --muted: #9aa1ae;
+    --muted-2: #6b7280;
+    --border: #232833;
+    --border-strong: #2e3441;
+    --primary-soft: #1c1f3a;
+    --success-soft: #10231c;
+    --warning-soft: #2a2113;
+    --danger-soft: #2a1717;
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+    --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.35);
+    --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.45);
+  }
+}
+
+* {
+  border-color: var(--border);
+}
+
+html, body {
+  height: 100%;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: var(--primary-soft);
+}
+
+/* Thin, modern scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+*::-webkit-scrollbar { width: 8px; height: 8px; }
+*::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 8px; }
+*::-webkit-scrollbar-track { background: transparent; }
+
+/* Utility component classes */
+@layer components {
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-sm);
+  }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+    height: 2.5rem; padding: 0 1rem; border-radius: 999px; font-weight: 500; font-size: 0.875rem;
+    transition: background-color .15s ease, color .15s ease, border-color .15s ease, box-shadow .15s ease, transform .05s ease;
+    cursor: pointer; white-space: nowrap;
+  }
+  .btn:active { transform: translateY(0.5px); }
+  .btn-primary { background: var(--primary); color: var(--on-primary); }
+  .btn-primary:hover { background: var(--primary-hover); }
+  .btn-ghost { background: transparent; color: var(--foreground); }
+  .btn-ghost:hover { background: var(--surface-2); }
+  .btn-outline { background: var(--surface); color: var(--foreground); border: 1px solid var(--border-strong); }
+  .btn-outline:hover { background: var(--surface-2); }
+  .btn-danger { background: var(--danger); color: #fff; }
+  .btn-danger:hover { filter: brightness(1.06); }
+  .btn:disabled { opacity: .6; cursor: not-allowed; }
+  .input {
+    height: 2.5rem; width: 100%; padding: 0 0.875rem; border-radius: var(--radius-sm);
+    background: var(--surface); border: 1px solid var(--border-strong); color: var(--foreground);
+    font-size: 0.875rem; outline: none; transition: border-color .15s ease, box-shadow .15s ease;
+  }
+  .input:focus { border-color: var(--primary); box-shadow: 0 0 0 4px var(--ring); }
+  .label { font-size: 0.8125rem; font-weight: 500; color: var(--muted); margin-bottom: 0.375rem; display: block; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.75rem; font-weight: 500;
+    padding: 0.15rem 0.55rem; border-radius: 999px;
+  }
+}
+
+@keyframes shimmer { 100% { transform: translateX(100%); } }
+.skeleton {
+  position: relative; overflow: hidden; background: var(--surface-2); border-radius: var(--radius-sm);
+}
+.skeleton::after {
+  content: ""; position: absolute; inset: 0; transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.35), transparent);
+  animation: shimmer 1.4s infinite;
+}
+@media (prefers-color-scheme: dark) {
+  .skeleton::after { background: linear-gradient(90deg, transparent, rgba(255,255,255,0.05), transparent); }
+}
+
+@keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.animate-in { animation: fadeIn .2s ease both; }

@@ -1,0 +1,128 @@
+ENDPOINT POST /api/auth/signup
+PUBLIC
+INPUT name text required
+INPUT email email required
+INPUT password text required
+HASH_PASSWORD inputs.password AS hashed
+CREATE users AS user SET name=inputs.name, email=inputs.email, password_hash=hashed, role='sales_rep', status='active', created_at=now, updated_at=now
+AUTH_LOGIN users EMAIL inputs.email PASSWORD inputs.password AS result
+RETURN result
+
+---
+ENDPOINT POST /api/pipeline/stages/seed
+AUTH true
+OWNER_FIND_MANY pipeline_stages AS existing ORDER_BY position ASC
+OWNER_FIND_ONE pipeline_stages AS anyStage
+GUARD anyStage NOT_EXISTS ELSE RETURN existing
+OWNER_CREATE pipeline_stages AS s1 SET name='New', position=1, type='open', color='#6366f1', created_at=now
+OWNER_CREATE pipeline_stages AS s2 SET name='Qualified', position=2, type='open', color='#8b5cf6', created_at=now
+OWNER_CREATE pipeline_stages AS s3 SET name='Proposal', position=3, type='open', color='#ec4899', created_at=now
+OWNER_CREATE pipeline_stages AS s4 SET name='Negotiation', position=4, type='open', color='#f59e0b', created_at=now
+OWNER_CREATE pipeline_stages AS s5 SET name='Won', position=5, type='won', color='#10b981', created_at=now
+OWNER_CREATE pipeline_stages AS s6 SET name='Lost', position=6, type='lost', color='#ef4444', created_at=now
+OWNER_FIND_MANY pipeline_stages AS stages ORDER_BY position ASC
+RETURN stages
+
+---
+ENDPOINT GET /api/pipeline/stages
+AUTH true
+OWNER_FIND_MANY pipeline_stages AS stages ORDER_BY position ASC
+RETURN stages
+
+---
+ENDPOINT POST /api/pipeline/stages
+AUTH true
+INPUT name text required
+INPUT position number required
+INPUT color text optional
+OWNER_CREATE pipeline_stages AS stage SET name=inputs.name, position=inputs.position, type='open', color=inputs.color, created_at=now
+RETURN stage
+
+---
+ENDPOINT PATCH /api/pipeline/stages/:id
+AUTH true
+INPUT name text optional
+INPUT position number optional
+INPUT color text optional
+OWNER_UPDATE pipeline_stages WHERE id == inputs.id SET name=inputs.name, position=inputs.position, color=inputs.color AS stage
+RETURN stage
+
+---
+ENDPOINT DELETE /api/pipeline/stages/:id
+AUTH true
+OWNER_DELETE pipeline_stages WHERE id == inputs.id
+RETURN {deleted: true}
+
+---
+ENDPOINT GET /api/deals
+AUTH true
+OWNER_FIND_MANY deals AS dealRecords ORDER_BY position ASC
+RETURN dealRecords
+
+---
+ENDPOINT GET /api/deals/:id
+AUTH true
+OWNER_FIND_ONE deals WHERE id == inputs.id AS deal
+GUARD deal EXISTS ELSE THROW 404 "Deal not found"
+RETURN deal
+
+---
+ENDPOINT POST /api/deals
+AUTH true
+INPUT name text required
+INPUT stage_id number required
+INPUT company_id number optional
+INPUT contact_id number optional
+INPUT value number optional
+INPUT currency text optional
+INPUT priority text optional
+INPUT expected_close_date date optional
+INPUT position number optional
+INPUT source text optional
+INPUT tags json optional
+OWNER_CREATE deals AS deal SET name=inputs.name, stage_id=inputs.stage_id, company_id=inputs.company_id, contact_id=inputs.contact_id, value=inputs.value, currency=inputs.currency, priority=inputs.priority, status='open', expected_close_date=inputs.expected_close_date, position=inputs.position, source=inputs.source, tags=inputs.tags, created_at=now, updated_at=now
+RETURN deal
+
+---
+ENDPOINT PATCH /api/deals/:id
+AUTH true
+INPUT name text optional
+INPUT company_id number optional
+INPUT contact_id number optional
+INPUT value number optional
+INPUT currency text optional
+INPUT priority text optional
+INPUT expected_close_date date optional
+INPUT source text optional
+INPUT tags json optional
+OWNER_UPDATE deals WHERE id == inputs.id SET name=inputs.name, company_id=inputs.company_id, contact_id=inputs.contact_id, value=inputs.value, currency=inputs.currency, priority=inputs.priority, expected_close_date=inputs.expected_close_date, source=inputs.source, tags=inputs.tags, updated_at=now AS deal
+RETURN deal
+
+---
+ENDPOINT DELETE /api/deals/:id
+AUTH true
+OWNER_DELETE deals WHERE id == inputs.id
+RETURN {deleted: true}
+
+---
+ENDPOINT POST /api/deals/:id/move
+AUTH true
+INPUT stage_id number required
+INPUT position number optional
+OWNER_UPDATE deals WHERE id == inputs.id SET stage_id=inputs.stage_id, position=inputs.position, updated_at=now AS deal
+RETURN deal
+
+---
+ENDPOINT POST /api/deals/:id/win
+AUTH true
+INPUT stage_id number required
+OWNER_UPDATE deals WHERE id == inputs.id SET status='won', stage_id=inputs.stage_id, closed_at=now, updated_at=now AS deal
+RETURN deal
+
+---
+ENDPOINT POST /api/deals/:id/lose
+AUTH true
+INPUT stage_id number required
+INPUT lost_reason text optional
+OWNER_UPDATE deals WHERE id == inputs.id SET status='lost', stage_id=inputs.stage_id, lost_reason=inputs.lost_reason, closed_at=now, updated_at=now AS deal
+RETURN deal

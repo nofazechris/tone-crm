@@ -1,0 +1,147 @@
+# NOTE: The polymorphic list-by-parent endpoints below use a compound WHERE
+# (parent_type == X AND parent_id == Y). If the compiler rejects `AND`, fall back
+# to `OWNER_FIND_MANY notes WHERE parent_id == inputs.parent_id` and filter
+# parent_type client-side, OR add a single `parent_key` text field ("deal:123").
+# Verify with step_script_validate before applying this phase.
+
+ENDPOINT GET /api/notes
+AUTH true
+INPUT parent_type text required
+INPUT parent_id text required
+OWNER_FIND_MANY notes WHERE parent_type == inputs.parent_type AND parent_id == inputs.parent_id AS noteRecords ORDER_BY id DESC
+RETURN noteRecords
+
+---
+ENDPOINT POST /api/notes
+AUTH true
+INPUT title text optional
+INPUT content text required
+INPUT parent_type text optional
+INPUT parent_id text optional
+OWNER_CREATE notes AS note SET title=inputs.title, content=inputs.content, parent_type=inputs.parent_type, parent_id=inputs.parent_id, created_at=now, updated_at=now
+RETURN note
+
+---
+ENDPOINT PATCH /api/notes/:id
+AUTH true
+INPUT title text optional
+INPUT content text optional
+OWNER_UPDATE notes WHERE id == inputs.id SET title=inputs.title, content=inputs.content, updated_at=now AS note
+RETURN note
+
+---
+ENDPOINT DELETE /api/notes/:id
+AUTH true
+OWNER_DELETE notes WHERE id == inputs.id
+RETURN {deleted: true}
+
+---
+ENDPOINT GET /api/files
+AUTH true
+INPUT parent_type text required
+INPUT parent_id text required
+OWNER_FIND_MANY files WHERE parent_type == inputs.parent_type AND parent_id == inputs.parent_id AS fileRecords ORDER_BY id DESC
+RETURN fileRecords
+
+---
+ENDPOINT POST /api/files
+AUTH true
+INPUT name text required
+INPUT url text required
+INPUT size number optional
+INPUT type text optional
+INPUT parent_type text optional
+INPUT parent_id text optional
+OWNER_CREATE files AS file SET name=inputs.name, url=inputs.url, size=inputs.size, type=inputs.type, parent_type=inputs.parent_type, parent_id=inputs.parent_id, created_at=now
+RETURN file
+
+---
+ENDPOINT DELETE /api/files/:id
+AUTH true
+OWNER_DELETE files WHERE id == inputs.id
+RETURN {deleted: true}
+
+---
+ENDPOINT GET /api/comments
+AUTH true
+INPUT parent_type text required
+INPUT parent_id text required
+OWNER_FIND_MANY comments WHERE parent_type == inputs.parent_type AND parent_id == inputs.parent_id AS commentRecords ORDER_BY id ASC
+RETURN commentRecords
+
+---
+ENDPOINT POST /api/comments
+AUTH true
+INPUT content text required
+INPUT parent_type text optional
+INPUT parent_id text optional
+OWNER_CREATE comments AS comment SET content=inputs.content, parent_type=inputs.parent_type, parent_id=inputs.parent_id, created_at=now
+RETURN comment
+
+---
+ENDPOINT DELETE /api/comments/:id
+AUTH true
+OWNER_DELETE comments WHERE id == inputs.id
+RETURN {deleted: true}
+
+---
+ENDPOINT GET /api/activities
+AUTH true
+OWNER_FIND_MANY activities AS activityRecords ORDER_BY id DESC LIMIT 50
+RETURN activityRecords
+
+---
+ENDPOINT POST /api/activities
+AUTH true
+INPUT type text required
+INPUT description text optional
+INPUT parent_type text optional
+INPUT parent_id text optional
+OWNER_CREATE activities AS activity SET type=inputs.type, description=inputs.description, parent_type=inputs.parent_type, parent_id=inputs.parent_id, created_at=now
+RETURN activity
+
+---
+ENDPOINT GET /api/notifications
+AUTH true
+OWNER_FIND_MANY notifications AS notificationRecords ORDER_BY id DESC
+RETURN notificationRecords
+
+---
+ENDPOINT POST /api/notifications/:id/read
+AUTH true
+OWNER_UPDATE notifications WHERE id == inputs.id SET read=true AS notification
+RETURN notification
+
+---
+# Bulk mark-all-read: verify OWNER_UPDATE without an id filter is accepted;
+# if not, express as UPDATE notifications WHERE owner_id == auth.userId SET read=true.
+ENDPOINT POST /api/notifications/read-all
+AUTH true
+UPDATE notifications WHERE owner_id == auth.userId SET read=true AS updated ALLOW_MISSING
+RETURN {ok: true}
+
+---
+ENDPOINT DELETE /api/notifications/:id
+AUTH true
+OWNER_DELETE notifications WHERE id == inputs.id
+RETURN {deleted: true}
+
+---
+ENDPOINT GET /api/tags
+AUTH true
+OWNER_FIND_MANY tags AS tagRecords ORDER_BY name ASC
+RETURN tagRecords
+
+---
+ENDPOINT POST /api/tags
+AUTH true
+INPUT name text required
+INPUT color text optional
+OWNER_CREATE tags AS tag SET name=inputs.name, color=inputs.color, created_at=now
+RETURN tag
+
+---
+ENDPOINT DELETE /api/tags/:id
+AUTH true
+OWNER_DELETE tags WHERE id == inputs.id
+RETURN {deleted: true}
