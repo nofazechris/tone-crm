@@ -32,6 +32,7 @@ export const IconPlus = (p: IconProps) => (<svg {...base(p)}><path d="M12 5v14M5
 export const IconChevronDown = (p: IconProps) => (<svg {...base(p)}><path d="m6 9 6 6 6-6" /></svg>);
 export const IconChevronLeft = (p: IconProps) => (<svg {...base(p)}><path d="m15 6-6 6 6 6" /></svg>);
 export const IconX = (p: IconProps) => (<svg {...base(p)}><path d="M6 6l12 12M18 6 6 18" /></svg>);
+export const IconMenu = (p: IconProps) => (<svg {...base(p)}><path d="M4 6h16M4 12h16M4 18h16" /></svg>);
 export const IconCheck = (p: IconProps) => (<svg {...base(p)}><path d="m5 12 5 5L20 6" /></svg>);
 export const IconLogout = (p: IconProps) => (<svg {...base(p)}><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><path d="M16 17l5-5-5-5M21 12H9" /></svg>);
 export const IconTrophy = (p: IconProps) => (<svg {...base(p)}><path d="M8 4h8v4a4 4 0 0 1-8 0z" /><path d="M8 5H5a2 2 0 0 0 2 4M16 5h3a2 2 0 0 1-2 4" /><path d="M12 12v4M9 20h6M10 16h4l.5 4h-5z" /></svg>);

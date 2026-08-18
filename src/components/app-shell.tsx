@@ -9,7 +9,7 @@ import { Avatar } from './ui';
 import {
   IconDashboard, IconPipeline, IconContacts, IconCompanies, IconProjects, IconTasks,
   IconCalendar, IconReports, IconBell, IconSettings, IconSearch, IconPlus, IconLogout,
-  IconChevronLeft, IconX,
+  IconChevronLeft, IconX, IconMenu,
 } from './icons';
 
 type NavItem = { href: string; label: string; icon: (p: { width?: number; height?: number }) => React.ReactElement; ready: boolean };
@@ -27,45 +27,95 @@ const NAV: NavItem[] = [
   { href: '/settings', label: 'Settings', icon: IconSettings, ready: true },
 ];
 
-function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
+function NavLinks({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () => void }) {
   const pathname = usePathname();
+  return (
+    <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 py-2">
+      {NAV.map((item) => {
+        const active = pathname === item.href || pathname.startsWith(item.href + '/');
+        const Icon = item.icon;
+        const cls = `group flex items-center gap-3 rounded-[12px] px-3 py-2.5 text-sm font-medium transition-colors ${
+          active ? 'bg-[var(--primary-soft)] text-[var(--primary)]' : 'text-[var(--muted)] hover:bg-[var(--surface-2)] hover:text-[var(--foreground)]'
+        } ${!item.ready ? 'cursor-not-allowed opacity-50' : ''}`;
+        const inner = (
+          <>
+            <Icon width={20} height={20} />
+            {!collapsed && <span className="truncate">{item.label}</span>}
+            {!collapsed && !item.ready && <span className="ml-auto text-[10px] uppercase tracking-wide text-[var(--muted-2)]">soon</span>}
+          </>
+        );
+        return item.ready ? (
+          <Link key={item.href} href={item.href} className={cls} title={item.label} onClick={onNavigate}>{inner}</Link>
+        ) : (
+          <button key={item.href} className={cls} title={`${item.label} — coming soon`} disabled>{inner}</button>
+        );
+      })}
+    </nav>
+  );
+}
+
+function Brand({ collapsed }: { collapsed?: boolean }) {
+  return (
+    <div className="flex h-16 items-center gap-2.5 px-5">
+      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl text-white" style={{ background: 'linear-gradient(135deg,#6366f1,#8b5cf6)' }}>◆</span>
+      {!collapsed && <span className="text-[15px] font-semibold tracking-tight">Tone CRM</span>}
+    </div>
+  );
+}
+
+function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
   return (
     <aside
       className="sticky top-0 hidden h-screen shrink-0 flex-col border-r border-[var(--border)] bg-[var(--surface)] md:flex transition-[width] duration-200"
       style={{ width: collapsed ? 76 : 248 }}
     >
-      <div className="flex h-16 items-center gap-2.5 px-5">
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl text-white" style={{ background: 'linear-gradient(135deg,#6366f1,#8b5cf6)' }}>◆</span>
-        {!collapsed && <span className="text-[15px] font-semibold tracking-tight">Tone CRM</span>}
-      </div>
-
-      <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 py-2">
-        {NAV.map((item) => {
-          const active = pathname === item.href || pathname.startsWith(item.href + '/');
-          const Icon = item.icon;
-          const cls = `group flex items-center gap-3 rounded-[12px] px-3 py-2.5 text-sm font-medium transition-colors ${
-            active ? 'bg-[var(--primary-soft)] text-[var(--primary)]' : 'text-[var(--muted)] hover:bg-[var(--surface-2)] hover:text-[var(--foreground)]'
-          } ${!item.ready ? 'cursor-not-allowed opacity-50' : ''}`;
-          const inner = (
-            <>
-              <Icon width={20} height={20} />
-              {!collapsed && <span className="truncate">{item.label}</span>}
-              {!collapsed && !item.ready && <span className="ml-auto text-[10px] uppercase tracking-wide text-[var(--muted-2)]">soon</span>}
-            </>
-          );
-          return item.ready ? (
-            <Link key={item.href} href={item.href} className={cls} title={item.label}>{inner}</Link>
-          ) : (
-            <button key={item.href} className={cls} title={`${item.label} — coming soon`} disabled>{inner}</button>
-          );
-        })}
-      </nav>
-
+      <Brand collapsed={collapsed} />
+      <NavLinks collapsed={collapsed} />
       <button onClick={onToggle} className="m-3 flex h-9 items-center justify-center gap-2 rounded-[12px] text-[var(--muted)] hover:bg-[var(--surface-2)]" title="Toggle sidebar">
         <IconChevronLeft width={18} height={18} style={{ transform: collapsed ? 'rotate(180deg)' : undefined }} />
         {!collapsed && <span className="text-xs font-medium">Collapse</span>}
       </button>
     </aside>
+  );
+}
+
+function MobileDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const pathname = usePathname();
+
+  // Close the drawer whenever the route changes.
+  useEffect(() => { onClose(); }, [pathname]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Prevent the page behind the drawer from scrolling while it's open.
+  useEffect(() => {
+    if (!open) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    document.addEventListener('keydown', onKey);
+    return () => { document.body.style.overflow = prev; document.removeEventListener('keydown', onKey); };
+  }, [open, onClose]);
+
+  return (
+    <div className={`fixed inset-0 z-50 md:hidden ${open ? '' : 'pointer-events-none'}`} aria-hidden={!open}>
+      <div
+        className={`absolute inset-0 bg-black/40 backdrop-blur-sm transition-opacity duration-200 ${open ? 'opacity-100' : 'opacity-0'}`}
+        onClick={onClose}
+      />
+      <aside
+        className={`absolute left-0 top-0 flex h-full w-[264px] max-w-[82%] flex-col border-r border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow-lg)] transition-transform duration-200 ${open ? 'translate-x-0' : '-translate-x-full'}`}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Navigation"
+      >
+        <div className="flex items-center justify-between pr-3">
+          <Brand />
+          <button onClick={onClose} className="grid h-9 w-9 place-items-center rounded-full text-[var(--muted)] hover:bg-[var(--surface-2)]" title="Close menu">
+            <IconX width={18} height={18} />
+          </button>
+        </div>
+        <NavLinks collapsed={false} onNavigate={onClose} />
+      </aside>
+    </div>
   );
 }
 
@@ -125,7 +175,7 @@ function GlobalSearch({ open, onClose }: { open: boolean; onClose: () => void })
   );
 }
 
-function Topbar({ onOpenSearch, onQuickCreate }: { onOpenSearch: () => void; onQuickCreate: () => void }) {
+function Topbar({ onOpenSearch, onQuickCreate, onOpenMenu }: { onOpenSearch: () => void; onQuickCreate: () => void; onOpenMenu: () => void }) {
   const { user, logout } = useAuth();
   const [menu, setMenu] = useState(false);
   const [unread, setUnread] = useState(0);
@@ -143,7 +193,11 @@ function Topbar({ onOpenSearch, onQuickCreate }: { onOpenSearch: () => void; onQ
   }, [pathname]);
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 items-center gap-4 border-b border-[var(--border)] bg-[var(--surface)]/80 px-5 backdrop-blur">
+    <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-[var(--border)] bg-[var(--surface)]/80 px-4 backdrop-blur sm:gap-4 sm:px-5">
+      <button onClick={onOpenMenu} title="Open menu"
+        className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-[var(--muted)] transition-colors hover:bg-[var(--surface-2)] hover:text-[var(--foreground)] md:hidden">
+        <IconMenu width={20} height={20} />
+      </button>
       <div className="hidden text-sm text-[var(--muted)] lg:block">{today}</div>
       <button onClick={onOpenSearch}
         className="flex h-10 max-w-md flex-1 items-center gap-2.5 rounded-full border border-[var(--border)] bg-[var(--surface-2)] px-4 text-sm text-[var(--muted)] transition-colors hover:border-[var(--border-strong)]">
@@ -191,6 +245,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
   const [search, setSearch] = useState(false);
   const [quick, setQuick] = useState(false);
+  const [mobileNav, setMobileNav] = useState(false);
   const router = useRouter();
 
   useEffect(() => {
@@ -204,8 +259,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-screen">
       <Sidebar collapsed={collapsed} onToggle={() => setCollapsed((c) => !c)} />
+      <MobileDrawer open={mobileNav} onClose={() => setMobileNav(false)} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <Topbar onOpenSearch={() => setSearch(true)} onQuickCreate={() => setQuick(true)} />
+        <Topbar onOpenSearch={() => setSearch(true)} onQuickCreate={() => setQuick(true)} onOpenMenu={() => setMobileNav(true)} />
         <main className="mx-auto w-full max-w-[1400px] flex-1 px-5 py-7 sm:px-8">{children}</main>
       </div>
       <GlobalSearch open={search} onClose={() => setSearch(false)} />
